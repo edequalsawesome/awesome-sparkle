@@ -2,7 +2,7 @@
   "$schema": "https://schemas.wp.org/trunk/block.json",
   "apiVersion": 3,
   "name": "awesome-sparkles/separator-styles",
-  "version": "2026.01.28",
+  "version": "2026.02.20",
   "title": "Awesome Sparkles",
   "category": "design",
   "description": "Adds animated sparkle variations to the core separator block.",

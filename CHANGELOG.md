@@ -5,6 +5,17 @@ All notable changes to Awesome Sparkles will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2026.02.20] - 2026-02-20
+
+### Fixed
+- Full-width (alignfull) sparkles no longer appear stretched/distorted
+- Added proper width calculation for block themes using global padding
+- Added support for `.is-layout-constrained` and `.wp-block-post-content` containers
+- Added base alignfull rule for classic themes and centered layouts
+
+### Added
+- Editor-specific alignfull CSS so full-width sparkles preview correctly in block editor
+
 ## [2026.01.28] - 2026-01-28
 
 ### Added

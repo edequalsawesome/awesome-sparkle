@@ -3,7 +3,7 @@
  * Plugin Name:       Awesome Sparkles
  * Plugin URI:        https://github.com/edequalsawesome/awesome-sparkle
  * Description:       Add animated sparkle separators to your WordPress site. Extends the core Separator block with twinkling star patterns.
- * Version:           2026.01.28
+ * Version:           2026.02.20
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            eD! Thomas
@@ -84,7 +84,7 @@ function awesome_sparkles_enqueue_frontend_styles() {
 		'awesome-sparkles-frontend',
 		plugin_dir_url( __FILE__ ) . 'build/style-index.css',
 		array(),
-		'2026.01.28'
+		'2026.02.20'
 	);
 }
 add_action( 'wp_enqueue_scripts', 'awesome_sparkles_enqueue_frontend_styles' );
@@ -109,7 +109,7 @@ function awesome_sparkles_enqueue_frontend_scripts() {
 		'awesome-sparkles-frontend',
 		plugin_dir_url( __FILE__ ) . 'build/frontend.js',
 		array(),
-		'2026.01.28',
+		'2026.02.20',
 		true
 	);
 }

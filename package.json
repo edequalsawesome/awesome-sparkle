@@ -1,6 +1,6 @@
 {
 	"name": "awesome-sparkles",
-	"version": "2026.01.28",
+	"version": "2026.02.20",
 	"description": "WordPress plugin that adds animated sparkle styles to the core Separator block",
 	"files": [
 		"build",
