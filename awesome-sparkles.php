@@ -3,7 +3,7 @@
  * Plugin Name:       Awesome Sparkles
  * Plugin URI:        https://github.com/edequalsawesome/awesome-sparkle
  * Description:       Add animated sparkle separators to your WordPress site. Extends the core Separator block with twinkling star patterns.
- * Version:           2026.02.20
+ * Version:           2026.12.03.01
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            eD! Thomas
@@ -84,7 +84,7 @@ function awesome_sparkles_enqueue_frontend_styles() {
 		'awesome-sparkles-frontend',
 		plugin_dir_url( __FILE__ ) . 'build/style-index.css',
 		array(),
-		'2026.02.20'
+		'2026.12.03.01'
 	);
 }
 add_action( 'wp_enqueue_scripts', 'awesome_sparkles_enqueue_frontend_styles' );
@@ -93,27 +93,14 @@ add_action( 'wp_enqueue_scripts', 'awesome_sparkles_enqueue_frontend_styles' );
  * Enqueue frontend JavaScript for dynamic sparkle regeneration
  */
 function awesome_sparkles_enqueue_frontend_scripts() {
-	// Only enqueue if sparkle blocks are present
-	global $post;
-	if ( ! $post || ! has_blocks( $post->post_content ) ) {
-		return;
-	}
-
-	// Check for sparkle blocks in post content
-	if ( strpos( $post->post_content, 'is-style-animated-sparkle' ) === false &&
-		 strpos( $post->post_content, 'is-style-static-sparkle' ) === false ) {
-		return;
-	}
-
 	wp_enqueue_script(
 		'awesome-sparkles-frontend',
 		plugin_dir_url( __FILE__ ) . 'build/frontend.js',
 		array(),
-		'2026.02.20',
+		'2026.12.03.01',
 		true
 	);
 }
-add_action( 'wp_enqueue_scripts', 'awesome_sparkles_enqueue_frontend_scripts' );
 
 /**
  * Filter separator block content on frontend to ensure sparkle styles are applied
@@ -132,6 +119,18 @@ function awesome_sparkles_filter_separator_content( $block_content, $block ) {
 
 	// Security validation: Validate block attributes server-side
 	$attrs = awesome_sparkles_validate_block_attributes( $attrs );
+
+	if ( preg_match( '/(?:^| )is-style-(?:animated|static)-sparkle(?: |$)/', $className ) ) {
+		awesome_sparkles_enqueue_frontend_scripts();
+
+		if ( in_array( $attrs['sparkleVerticalAmplitude'] ?? null, array( 0, 0.0, '0' ), true ) ) {
+			$block_content = str_replace(
+				'data-sparkle-vertical-amplitude="15"',
+				'data-sparkle-vertical-amplitude="0"',
+				$block_content
+			);
+		}
+	}
 
 	if ( strpos( $className, 'is-style-' ) !== false && strpos( $className, 'sparkle' ) !== false ) {
 

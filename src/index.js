@@ -11,6 +11,7 @@ import { addFilter } from '@wordpress/hooks';
 import { createHigherOrderComponent } from '@wordpress/compose';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { select } from '@wordpress/data';
+import { getSparkleLayout } from './sparkle-layout';
 import './style.css';
 
 // Security validation functions
@@ -297,29 +298,46 @@ const generateSparkleElements = (
 	sparkleSize = 18,
 	verticalAmplitude = 15,
 	containerWidth = 800,
-	randomness = 100
+	randomness = 100,
+	viewportHeight
 ) => {
 	sparkleSize = validateNumericInput( sparkleSize, 8, 35, 18 );
 	verticalAmplitude = validateNumericInput( verticalAmplitude, 0, 30, 15 );
-	containerWidth = validateNumericInput( containerWidth, 300, 5000, 800 );
+	if ( viewportHeight === undefined ) {
+		containerWidth = validateNumericInput( containerWidth, 300, 5000, 800 );
+	}
 	randomness = validateNumericInput( randomness, 0, 200, 100 );
 
 	const spacing = 50;
-	const height = 100;
+	const height = viewportHeight ?? 100;
 	const midY = height / 2;
 
 	const sparkleElements = [];
 	let sparkleIndex = 0;
 
-	const sparkleRadius = sparkleSize;
-	const effectiveStart = sparkleRadius;
-	const effectiveEnd = containerWidth - sparkleRadius;
-
-	if ( effectiveEnd <= effectiveStart ) {
-		return sparkleElements;
+	const layout =
+		viewportHeight === undefined
+			? null
+			: getSparkleLayout(
+					containerWidth,
+					height,
+					sparkleSize,
+					verticalAmplitude
+			  );
+	if ( layout ) {
+		sparkleSize = layout.radius;
+		verticalAmplitude = layout.amplitude;
+	}
+	const centers = layout?.centers ?? [];
+	if ( ! layout ) {
+		// Keep the legacy coordinate sequence for saved-block validation.
+		const effectiveEnd = containerWidth - sparkleSize;
+		for ( let x = sparkleSize; x <= effectiveEnd; x += spacing ) {
+			centers.push( x );
+		}
 	}
 
-	for ( let x = effectiveStart; x <= effectiveEnd; x += spacing ) {
+	for ( const x of centers ) {
 		const waveFrequency = 0.008;
 		const offsetY = Math.sin( x * waveFrequency ) * verticalAmplitude;
 		const sparkleY = midY + offsetY;
@@ -434,9 +452,10 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 	return ( props ) => {
 		const { attributes, setAttributes, name, clientId } = props;
 
-		const blockInitializedRef = useRef( false );
-		const gradientIdRefHook = useRef( attributes?.gradientId );
-		const [ containerWidth, setContainerWidth ] = useState( 800 );
+		const [ viewport, setViewport ] = useState( {
+			width: 800,
+			height: 100,
+		} );
 		const containerRef = useRef( null );
 
 		const { className = '', height = '100px', animationSpeed = 1.6 } =
@@ -489,9 +508,25 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 			setAttributes( newUpdates );
 		};
 
-		if ( name !== 'core/separator' ) {
-			return <BlockEdit { ...props } />;
-		}
+		useEffect( () => {
+			if (
+				name !== 'core/separator' ||
+				! isSparkle ||
+				! containerRef.current ||
+				! window.ResizeObserver
+			) {
+				return;
+			}
+
+			const observer = new window.ResizeObserver( ( [ entry ] ) => {
+				const { width, height: svgHeight } = entry.contentRect;
+				if ( width > 0 && svgHeight > 0 ) {
+					setViewport( { width, height: svgHeight } );
+				}
+			} );
+			observer.observe( containerRef.current );
+			return () => observer.disconnect();
+		}, [ name, isSparkle ] );
 
 		const {
 			sparkleSize,
@@ -505,65 +540,72 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 			style,
 			gradient,
 			gradientId,
-		} = attributes;
+		} = attributes || {};
 
-		// Initialize sparkle attributes when sparkle style is applied
-		if ( isSparkle && sparkleSize === undefined ) {
-			const newAnimationId = generateAnimationId( clientId, 18 );
-			const currentGradient = gradient || style?.color?.gradient || '';
-			const newGradientId = generateGradientId(
-				currentGradient,
-				clientId
-			);
-			setSecureAttributes( setAttributes, {
-				sparkleSize: 18,
-				sparkleVerticalAmplitude: 15,
-				sparkleRandomness: 100,
-				animationSpeed: 6,
-				height: '100px',
-				animationId: newAnimationId,
-				gradientId: newGradientId,
-			} );
-		}
-
-		// Ensure unique animation ID
-		if ( isSparkle && ! animationId ) {
-			setSecureAttributes( setAttributes, {
-				animationId: generateAnimationId(
-					clientId,
-					sparkleSize || 18
-				),
-			} );
-		}
-
-		// Ensure unique gradient ID
-		if ( isSparkle && ! gradientId ) {
-			setSecureAttributes( setAttributes, {
-				gradientId: generateGradientId( '', '' ),
-			} );
-		}
-
-		// Container width measurement for dynamic sparkle generation
 		useEffect( () => {
-			if ( ! isSparkle || ! containerRef.current ) {
+			if ( name !== 'core/separator' || ! isSparkle ) {
 				return;
 			}
 
-			const observer = new ResizeObserver( ( entries ) => {
-				for ( const entry of entries ) {
-					const newWidth = entry.contentRect.width;
-					if ( newWidth !== containerWidth ) {
-						setContainerWidth( newWidth );
-					}
-				}
-			} );
+			if ( sparkleSize === undefined ) {
+				const currentGradient =
+					gradient || style?.color?.gradient || '';
+				setSecureAttributes( setAttributes, {
+					sparkleSize: 18,
+					sparkleVerticalAmplitude: 15,
+					sparkleRandomness: 100,
+					animationSpeed: 6,
+					height: '100px',
+					animationId: generateAnimationId( clientId, 18 ),
+					gradientId: generateGradientId( currentGradient, clientId ),
+				} );
+				return;
+			}
 
-			observer.observe( containerRef.current );
+			if ( ! animationId ) {
+				setSecureAttributes( setAttributes, {
+					animationId: generateAnimationId(
+						clientId,
+						sparkleSize || 18
+					),
+				} );
+			}
 
-			return () => {
-				observer.disconnect();
-			};
-		}, [ isSparkle, containerWidth ] );
+			if ( ! gradientId ) {
+				setSecureAttributes( setAttributes, {
+					gradientId: generateGradientId( '', '' ),
+				} );
+			}
+		}, [
+			name,
+			isSparkle,
+			sparkleSize,
+			gradient,
+			style,
+			setAttributes,
+			clientId,
+			animationId,
+			gradientId,
+		] );
+
+		useEffect( () => {
+			if (
+				name === 'core/separator' &&
+				className?.includes( 'is-paused' ) &&
+				! finalPaused
+			) {
+				setAttributes( {
+					className: className
+						.replace( /\bis-paused\b/g, '' )
+						.replace( /\s+/g, ' ' )
+						.trim(),
+				} );
+			}
+		}, [ name, className, finalPaused, setAttributes ] );
+
+		if ( name !== 'core/separator' ) {
+			return <BlockEdit { ...props } />;
+		}
 
 		// Extract color from className
 		const extractColorFromClassName = ( className ) => {
@@ -597,13 +639,6 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 			const customGradient = gradient || style?.color?.gradient;
 
 			if ( customGradient ) {
-				if ( ! gradientId ) {
-					const newGradientId = generateGradientId( '', '' );
-					setSecureAttributes( setAttributes, {
-						gradientId: newGradientId,
-					} );
-				}
-
 				finalGradient = customGradient;
 				if ( gradientId ) {
 					editorSparkleColor = `url(#${ gradientId })`;
@@ -632,20 +667,6 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 				}
 				editorSparkleColor = sparkleColor;
 			}
-		}
-
-		// Clean up className
-		let cleanClassName = className;
-		if (
-			cleanClassName &&
-			cleanClassName.includes( 'is-paused' ) &&
-			! finalPaused
-		) {
-			cleanClassName = cleanClassName
-				.replace( /\bis-paused\b/g, '' )
-				.replace( /\s+/g, ' ' )
-				.trim();
-			setAttributes( { className: cleanClassName } );
 		}
 
 		// If not a sparkle style, just return the normal block edit
@@ -681,7 +702,6 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 				</style>
 				<div { ...blockProps }>
 					<div
-						ref={ containerRef }
 						className="awesome-sparkles-editor-preview"
 						style={ {
 							width: '100%',
@@ -692,11 +712,9 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 						} }
 					>
 						<svg
-							key={ `svg-${ gradientId || 'default' }` }
-							viewBox={ `0 0 ${
-								Math.max( 800, containerWidth + 100 )
-							} 100` }
-							preserveAspectRatio="none"
+							ref={ containerRef }
+							viewBox={ `0 0 ${ viewport.width } ${ viewport.height }` }
+							preserveAspectRatio="xMidYMid meet"
 							role="img"
 							aria-label={ __(
 								'Decorative sparkle divider',
@@ -772,9 +790,10 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 							>
 								{ generateSparkleElements(
 									sparkleSize || 18,
-									sparkleVerticalAmplitude || 15,
-									Math.max( 800, containerWidth + 100 ),
-									sparkleRandomness ?? 100
+									sparkleVerticalAmplitude ?? 15,
+									viewport.width,
+									sparkleRandomness ?? 100,
+									viewport.height
 								).map( ( sparkle, index ) => (
 									<polygon
 										key={ index }
@@ -858,7 +877,7 @@ const withSparkleControls = createHigherOrderComponent( ( BlockEdit ) => {
 								'Sparkle Vertical Spread',
 								'awesome-sparkles'
 							) }
-							value={ sparkleVerticalAmplitude || 15 }
+							value={ sparkleVerticalAmplitude ?? 15 }
 							onChange={ ( value ) =>
 								setSecureAttributes( setAttributes, {
 									sparkleVerticalAmplitude: value,

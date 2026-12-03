@@ -3,6 +3,8 @@
  * Handles dynamic sparkle generation based on container width
  */
 
+import { getSparkleLayout } from './sparkle-layout';
+
 ( function () {
 	'use strict';
 
@@ -10,35 +12,26 @@
 	function generateSparkleElements(
 		sparkleSize,
 		verticalAmplitude,
-		containerWidth,
+		width,
+		height,
 		isAnimated,
 		randomness
 	) {
-		const spacing = 50;
-		const height = 100;
-		const midY = height / 2;
+		const {
+			centers,
+			radius: size,
+			amplitude,
+		} = getSparkleLayout( width, height, sparkleSize, verticalAmplitude );
 		const sparkleElements = [];
 		let sparkleIndex = 0;
 
-		// Calculate effective container boundaries to avoid half-sparkles
-		const sparkleRadius = sparkleSize;
-		const effectiveStart = sparkleRadius;
-		const effectiveEnd = containerWidth - sparkleRadius;
-
-		// Only generate sparkles if we have enough space
-		if ( effectiveEnd <= effectiveStart ) {
-			return sparkleElements;
-		}
-
-		// Generate sparkles with proper boundaries to avoid half-sparkles
-		for ( let x = effectiveStart; x <= effectiveEnd; x += spacing ) {
+		for ( const x of centers ) {
 			// Create Y variation based on vertical amplitude
 			const waveFrequency = 0.008;
-			const offsetY = Math.sin( x * waveFrequency ) * verticalAmplitude;
-			const sparkleY = midY + offsetY;
+			const offsetY = Math.sin( x * waveFrequency ) * amplitude;
+			const sparkleY = height / 2 + offsetY;
 
 			// Create a 4-pointed star sparkle shape
-			const size = sparkleSize;
 			const innerSize = size * 0.3;
 			const rotation = 0;
 
@@ -60,7 +53,7 @@
 					0,
 					Math.min(
 						200,
-						typeof randomness === 'number' ? randomness : 100
+						Number.isFinite( randomness ) ? randomness : 100
 					)
 				) / 100;
 			const delayMs = Math.round( seed * randScale );
@@ -72,7 +65,7 @@
 				points: points.join( ' ' ),
 				delay: delayMs,
 				duration: durationMs,
-				isAnimated: isAnimated,
+				isAnimated,
 			} );
 
 			sparkleIndex++;
@@ -82,21 +75,22 @@
 	}
 
 	// Function to update sparkles for a specific container
-	function updateSparkles( container ) {
-		const svg = container.querySelector( 'svg' );
+	function updateSparkles( svg, width, height ) {
+		const container = svg.parentElement;
 		const sparkleGroup = svg.querySelector( '.sparkle-group' );
 
-		if ( ! sparkleGroup ) {
+		if ( ! container || ! sparkleGroup || width <= 0 || height <= 0 ) {
 			return; // Not a sparkle separator
 		}
 
-		// Get actual container width
-		const containerWidth = container.offsetWidth;
-
 		// Get attributes from data attributes or defaults
-		const sparkleSize = parseInt( container.dataset.sparkleSize ) || 18;
-		const verticalAmplitude =
-			parseInt( container.dataset.sparkleVerticalAmplitude ) || 15;
+		const sparkleSize = Math.max(
+			8,
+			Math.min( 35, parseInt( container.dataset.sparkleSize, 10 ) || 18 )
+		);
+		const verticalAmplitude = parseFloat(
+			container.dataset.sparkleVerticalAmplitude ?? '15'
+		);
 		const isAnimated = ! container.classList.contains(
 			'is-style-static-sparkle'
 		);
@@ -105,18 +99,19 @@
 			Math.min( 5, parseFloat( container.dataset.animationSpeed ) || 1.6 )
 		);
 		const isPaused = container.classList.contains( 'is-paused' );
-		const randomness =
-			parseInt( container.dataset.sparkleRandomness ) || 100;
+		const randomness = parseFloat(
+			container.dataset.sparkleRandomness ?? '100'
+		);
 
-		// Calculate appropriate viewBox width based on container width
-		const viewBoxWidth = Math.max( 800, containerWidth + 100 );
-		svg.setAttribute( 'viewBox', `0 0 ${ viewBoxWidth } 100` );
+		svg.setAttribute( 'viewBox', `0 0 ${ width } ${ height }` );
+		svg.setAttribute( 'preserveAspectRatio', 'xMidYMid meet' );
 
 		// Generate new sparkle elements
 		const sparkleElements = generateSparkleElements(
 			sparkleSize,
 			verticalAmplitude,
-			viewBoxWidth,
+			width,
+			height,
 			isAnimated && ! isPaused,
 			randomness
 		);
@@ -125,7 +120,7 @@
 		sparkleGroup.innerHTML = '';
 
 		// Add new sparkles
-		sparkleElements.forEach( ( sparkle, index ) => {
+		sparkleElements.forEach( ( sparkle ) => {
 			const polygon = document.createElementNS(
 				'http://www.w3.org/2000/svg',
 				'polygon'
@@ -155,13 +150,40 @@
 		} );
 	}
 
+	const observer =
+		typeof window.ResizeObserver === 'undefined'
+			? null
+			: new window.ResizeObserver( ( entries ) => {
+					for ( const { target, contentRect } of entries ) {
+						updateSparkles(
+							target,
+							contentRect.width,
+							contentRect.height
+						);
+					}
+			  } );
+
+	const observed = new WeakSet();
+
 	// Function to handle all sparkle separators
-	function handleAllSparkles() {
+	function handleAllSparkles( force = false ) {
 		const sparkleContainers = document.querySelectorAll(
 			'.wp-block-separator.is-style-animated-sparkle, .wp-block-separator.is-style-static-sparkle'
 		);
 
-		sparkleContainers.forEach( updateSparkles );
+		sparkleContainers.forEach( ( container ) => {
+			const svg = container.querySelector( ':scope > svg' );
+			if ( ! svg ) {
+				return;
+			}
+			if ( ! observer || force === true ) {
+				updateSparkles( svg, svg.clientWidth, svg.clientHeight );
+			}
+			if ( observer && ! observed.has( svg ) ) {
+				observed.add( svg );
+				observer.observe( svg );
+			}
+		} );
 	}
 
 	// Initialize on DOM ready
@@ -184,5 +206,5 @@
 	}
 
 	// Expose function globally for potential use by other scripts
-	window.awesomeSparklesUpdateSparkles = handleAllSparkles;
+	window.awesomeSparklesUpdateSparkles = () => handleAllSparkles( true );
 } )();

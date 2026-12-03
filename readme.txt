@@ -3,7 +3,7 @@ Contributors: edequalsawesome
 Tags: separator, sparkles, animation, block, stars, glitter
 Requires at least: 6.0
 Tested up to: 6.7
-Stable tag: 2026.02.20
+Stable tag: 2026.12.03.01
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -60,6 +60,9 @@ No. Sparkles use efficient CSS animations and SVG graphics. The frontend JavaScr
 
 == Changelog ==
 
+= 2026.12.03.01 =
+* Preserve sparkle shape and fill the separator width as its layout changes.
+
 = 2026.02.20 =
 * Fixed alignfull rendering - sparkles no longer appear stretched on full-width blocks
 * Added proper width calculation for block themes with global padding
@@ -78,6 +81,9 @@ No. Sparkles use efficient CSS animations and SVG graphics. The frontend JavaScr
 * Dynamic sparkle regeneration on resize
 
 == Upgrade Notice ==
+
+= 2026.12.03.01 =
+Fixes distorted sparkles and uneven spacing at the edges of a separator.
 
 = 2026.02.20 =
 Fixes stretched/distorted sparkles when using full-width (alignfull) alignment.
