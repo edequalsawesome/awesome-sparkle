@@ -2,8 +2,12 @@
 
 All notable changes to Awesome Sparkles will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+## [2026.12.03.01] - 2026-12-03
+
+### Fixed
+- Preserve sparkle shape and space whole sparkles across the rendered separator in the editor and on the frontend.
 
 ## [2026.02.20] - 2026-02-20
 
